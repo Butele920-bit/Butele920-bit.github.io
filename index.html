@@ -37,5 +37,8 @@ entry.type = 'module'
 entry.src = urls["index.offline-BEU1E_Z9.js"]
 document.body.appendChild(entry)
 </script>
+<a id="coach-link" href="./coach/" aria-label="Open Coach practice">Coach · 提分练习</a>
+<style>#coach-link{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;background:#2f6f56;color:#fff;font:600 15px/1 -apple-system,"Noto Sans","Noto Sans SC",system-ui,sans-serif;padding:12px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.18);text-decoration:none}#coach-link:hover{background:#255a46}@media print{#coach-link{display:none}}</style>
+<script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('./sw.js').catch(function(){})}</script>
 </body>
 </html>
