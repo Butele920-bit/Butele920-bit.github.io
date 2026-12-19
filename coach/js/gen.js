@@ -427,5 +427,22 @@
     q.s = g.s; q.t = g.t; q.tier = q.tier || g.tier; q.cmd = q.cmd || g.cmd; q.title = g.title;
     return q;
   };
+  /* Turn a numerical question into multiple choice, with distractors built from common slips. */
+  C.toMCQ = function (q) {
+    if (q.type !== 'num') return q;
+    var a = q.ans, u = q.unit ? ' ' + q.unit : '';
+    var cands = [a * 10, a / 10, a * 1000, a / 1000, a * 2, a / 2, a * 4, a * 0.25, a + Math.abs(a) * 0.5, a * 1.5, a * 100, a / 100];
+    var seen = {}, list = [];
+    var key = function (x) { return C.fmt(x, 3); };
+    seen[key(a)] = 1;
+    C.shuffle(cands).forEach(function (x) { if (list.length < 3 && isFinite(x) && x !== 0 && !seen[key(x)]) { seen[key(x)] = 1; list.push(x); } });
+    var ch = C.shuffle([a].concat(list));
+    var m = JSON.parse(JSON.stringify(q));
+    m.type = 'mcq'; m.marks = 1;
+    m.choices = ch.map(function (x) { return key(x) + u; });
+    m.ans = ch.indexOf(a);
+    m.why = (q.work || []).join(' · ');
+    return m;
+  };
   C.genByKey = function (k) { for (var i = 0; i < G.length; i++) if (G[i].key === k) return G[i]; return null; };
 })();

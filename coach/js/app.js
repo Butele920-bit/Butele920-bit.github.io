@@ -8,8 +8,8 @@
 
   /* ---------- question pool ---------- */
   function allItems() {
-    var gens = C.GENS.map(function (g) { return { kind: 'gen', g: g, s: g.s, t: g.t, tier: g.tier, calc: true }; });
-    var bank = C.BANK.map(function (b) { return { kind: 'bank', b: b, s: b.s, t: b.t, tier: b.tier, calc: false }; });
+    var gens = C.GENS.map(function (g) { return { kind: 'gen', g: g, s: g.s, t: g.t, tier: g.tier, calc: true, data: !!g.data }; });
+    var bank = C.BANK.map(function (b) { return { kind: 'bank', b: b, s: b.s, t: b.t, tier: b.tier, calc: false, p6: !!b.p6 }; });
     return gens.concat(bank);
   }
   function materialise(it) { return it.kind === 'gen' ? C.genQ(it.g) : JSON.parse(JSON.stringify(it.b)); }
@@ -25,6 +25,8 @@
       if (o.tiers && o.tiers.indexOf(it.tier) < 0) return false;
       if (o.kind === 'calc' && !it.calc) return false;
       if (o.kind === 'written' && it.calc) return false;
+      if (o.kind === 'p6' && !it.p6) return false;
+      if (o.kind === 'data' && !it.data) return false;
       return true;
     });
     if (!items.length) return [];
@@ -60,16 +62,59 @@
     return out.slice(0, 10);
   };
 
+  /* ---------- exam simulations ---------- */
+  function examSim(subj, kind) {
+    var name = SUBJ[subj].name, qsArr = [];
+    if (kind === 'p2') {
+      var mcq = C.shuffle(C.BANK.filter(function (b) { return b.s === subj && b.type === 'mcq' && b.tier <= 2; })).slice(0, 13).map(function (b) { return JSON.parse(JSON.stringify(b)); });
+      var gens = C.shuffle(C.GENS.filter(function (g) { return g.s === subj; }));
+      var i = 0;
+      while (mcq.length < 20 && gens.length) { mcq.push(C.toMCQ(C.genQ(gens[i % gens.length]))); i++; }
+      qsArr = C.shuffle(mcq).slice(0, 20);
+      qsArr.forEach(function (q) { q.exam = 'p2'; });
+      startSession(name + ' · Paper 2 style · 20 questions', qsArr, { total: 22 * 60, exam: subj + '-p2', from: '#/exam' });
+    } else {
+      var marks = 0;
+      var written = C.shuffle(C.BANK.filter(function (b) { return b.s === subj && b.type === 'text'; }));
+      var calcs = C.shuffle(C.GENS.filter(function (g) { return g.s === subj && g.tier >= 2; }));
+      var wi = 0, ci = 0;
+      while (marks < 40 && (wi < written.length || ci < calcs.length)) {
+        var useCalc = (qsArr.length % 3 === 2 && ci < calcs.length) || wi >= written.length;
+        var q = useCalc ? C.genQ(calcs[ci++]) : JSON.parse(JSON.stringify(written[wi++]));
+        q.exam = 'p4'; qsArr.push(q); marks += q.marks;
+      }
+      startSession(name + ' · Paper 4 style · ' + marks + ' marks', qsArr, { total: marks * 60, exam: subj + '-p4', from: '#/exam' });
+    }
+  }
+  function renderExam() {
+    var h = '<a class="back" href="#/">← Desk</a><h1>Exam simulation</h1><p class="lead">Half-length papers at real exam pace, with one clock for the whole sitting. Paper 2 style: 20 multiple-choice in 22 minutes. Paper 4 style: about 40 marks in 40 minutes. Original questions, not past papers.</p>';
+    subjectKeys.forEach(function (s) {
+      var past = (C.state.sims || []).filter(function (x) { return x.kind.indexOf(s) === 0; }).slice(-4).reverse();
+      h += '<section class="card"><h2>' + SUBJ[s].name + ' <span class="muted">' + SUBJ[s].code + '</span></h2><div class="row"><button class="primary" data-sim="' + s + ':p2">Paper 2 style</button><button class="primary" data-sim="' + s + ':p4">Paper 4 style</button></div>' +
+        (past.length ? '<p class="muted small">Recent: ' + past.map(function (x) { return (x.kind.split('-')[1] === 'p2' ? 'P2 ' : 'P4 ') + x.got + '/' + x.max + ' (' + Math.round(x.got / x.max * 100) + '%) ' + new Date(x.at).toISOString().slice(5, 10); }).join(' · ') + '</p>' : '') + '</section>';
+    });
+    h += '<section class="card"><h2>Pace rules</h2><ul class="dots"><li>Paper 2: just over 1 minute per question. Skip and come back.</li><li>Paper 4: about 1 minute per mark. A [6] deserves 6 points.</li><li>When the clock goes red, finish your sentence and move on.</li></ul></section>';
+    view.innerHTML = h;
+  }
+
   /* ---------- session engine ---------- */
   var S = null; /* current session */
   function startSession(title, qs, opts) {
     if (!qs.length) { toast('No questions match. Try a wider choice.'); return; }
-    S = { title: title, qs: qs, i: 0, res: [], timed: !!(opts && opts.timed), t0: Date.now(), qt0: Date.now(), done: false, from: (opts && opts.from) || '#/' };
+    S = { title: title, qs: qs, i: 0, res: [], timed: !!(opts && opts.timed), total: (opts && opts.total) || 0, exam: (opts && opts.exam) || null, t0: Date.now(), qt0: Date.now(), done: false, from: (opts && opts.from) || '#/' };
     location.hash = '#/session';
     render();
   }
   C.startSession = startSession;
 
+  function qhtml(text) {
+    return String(text).split(/\n\n/).map(function (blk) {
+      if (blk.indexOf('  |  ') < 0) return '<p class="qtext">' + C.glossed(blk) + '</p>';
+      var rows = blk.trim().split('\n').map(function (r) { return r.split('  |  '); });
+      return '<table class="dtab"><thead><tr>' + rows[0].map(function (c) { return '<th>' + C.rich(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.slice(1).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + C.rich(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    }).join('');
+  }
   function tierChip(t) { return '<span class="chip tier' + t + '">' + C.TIERS[t] + '</span>'; }
   function subjChip(s) { return '<span class="chip subj ' + s + '">' + SUBJ[s].name + '</span>'; }
 
@@ -80,12 +125,12 @@
     var pct = Math.round(S.i / S.qs.length * 100);
     var budget = Math.round((q.type === 'mcq' ? 1.1 : 1.0) * (q.marks || 1) * 60);
     var h = '<div class="sess-top"><a class="back" href="' + S.from + '">✕ End</a><div class="bar"><i style="width:' + pct + '%"></i></div><span class="muted">' + (S.i + 1) + ' / ' + S.qs.length + '</span>' +
-      (S.timed ? '<span class="timer" id="timer" data-budget="' + budget + '"></span>' : '') + '</div>';
+      (S.total ? '<span class="timer" id="timer" data-total="' + S.total + '"></span>' : S.timed ? '<span class="timer" id="timer" data-budget="' + budget + '"></span>' : '') + '</div>';
     h += '<article class="qcard">';
     h += '<div class="qmeta">' + subjChip(q.s) + '<span class="chip">' + q.s.charAt(0).toUpperCase() + ' ' + q.t + ' · ' + E(C.topicName(q.s, q.t)) + '</span>' + tierChip(q.tier || 1) +
       (q.review ? '<span class="chip warn">Error review</span>' : '') + '</div>';
     h += '<div class="cmdline">' + C.glossed(q.cmd || '') + '<span class="marks">[' + (q.marks || 1) + ']</span></div>';
-    h += '<p class="qtext">' + C.glossed(q.q) + '</p>';
+    h += qhtml(q.q);
     h += '<div class="tools"><button class="ghost sm" data-act="speak">🔊 Read aloud</button>' +
       (q.hint ? '<button class="ghost sm" data-act="hint">Hint</button>' : '') +
       (q.zh && C.state.settings.hints ? '<button class="ghost sm zhbtn" data-act="zh">中文提示</button>' : '') + '</div>';
@@ -114,9 +159,9 @@
     clearInterval(timerH);
     var el = $('#timer');
     if (!el) return;
-    var b = +el.dataset.budget;
+    var b = +el.dataset.budget, tot = +el.dataset.total;
     var f = function () {
-      var used = Math.round((Date.now() - S.qt0) / 1000), left = b - used;
+      var left = tot ? Math.round(tot - (Date.now() - S.t0) / 1000) : b - Math.round((Date.now() - S.qt0) / 1000);
       el.textContent = (left < 0 ? '+' : '') + Math.floor(Math.abs(left) / 60) + ':' + ('0' + Math.abs(left) % 60).slice(-2);
       el.className = 'timer' + (left < 0 ? ' over' : left < 20 ? ' low' : '');
     };
@@ -130,6 +175,11 @@
     var h = '<div class="keep"><span>Marks you keep:</span>';
     for (var i = 0; i <= q.marks; i++) h += '<button class="mk' + (i === suggested ? ' on' : '') + '" data-mk="' + i + '">' + i + '</button>';
     return h + '</div>';
+  }
+  var REASONS = ['Did not know it', 'Misread the question', 'Calculation slip', 'Units or conversion', 'Exam English / wording', 'Missed points (too short)', 'Ran out of time'];
+  C.REASONS = REASONS;
+  function reasonBlock() {
+    return '<div class="reasons"><span class="muted small">Why did you lose marks? (helps your report)</span><div class="pills">' + REASONS.map(function (r) { return '<button class="pill sm" data-reason="' + E(r) + '">' + E(r) + '</button>'; }).join('') + '</div></div>';
   }
   function nextButton() { return '<button class="primary" data-act="next">' + (S.i + 1 < S.qs.length ? 'Next question →' : 'Finish') + '</button>'; }
 
@@ -149,7 +199,7 @@
       h = feedbackBlock(q, got, '<p class="verdict">' + (got ? '✓ Correct' : '✗ Not this one') + '</p><p>' + C.glossed(q.why || '') + '</p>');
       q._answered = true;
       finishQ(q, got, given, secs);
-      fb.innerHTML = h + nextButton();
+      fb.innerHTML = h + (got ? '' : reasonBlock()) + nextButton();
       return;
     }
     var ans = $('#ans').value;
@@ -180,11 +230,11 @@
     q._given = given; q._secs = secs; q._got = got;
     $$('textarea, input', view).forEach(function (x) { x.readOnly = true; });
     var btn = $('[data-act="check"]'); if (btn) btn.remove();
-    fb.innerHTML = h + nextButton();
+    fb.innerHTML = h + (got < q.marks ? reasonBlock() : '') + nextButton();
   }
   function finishQ(q, got, given, secs) {
     S.res[S.i] = { q: q, got: got, max: q.marks, secs: secs };
-    C.record(q, got, q.marks, given);
+    C.record(q, got, q.marks, given, q._reason);
   }
   function next() {
     var q = S.qs[S.i];
@@ -206,6 +256,18 @@
     var wrong = S.res.filter(function (r) { return r && r.got < r.max; });
     var h = '<section class="card center"><p class="eyebrow">' + E(S.title) + '</p><h1 class="big">' + got + ' / ' + max + '</h1><p class="lead">' + pct + ' % · ' + mins + ' min</p>' +
       '<p>' + (pct >= 80 ? 'Strong. Push up a tier next time.' : pct >= 55 ? 'Solid. The errors below are now in your notebook.' : 'Keep going. Every miss is saved and will come back in 1, 3 and 7 days.') + '</p></section>';
+    if (S.exam) {
+      var bt = {};
+      S.res.forEach(function (r) { if (!r) return; var k = r.q.s + ':' + r.q.t; bt[k] = bt[k] || [0, 0]; bt[k][0] += r.got; bt[k][1] += r.max; });
+      var keys = Object.keys(bt).sort(function (a, b) { return bt[a][0] / bt[a][1] - bt[b][0] / bt[b][1]; });
+      var over = S.total && (S.t1 - S.t0) / 1000 > S.total;
+      h += '<section class="card"><h2>By topic, weakest first</h2>' + (over ? '<p class="vague">You went over the time limit. In the real paper, unanswered questions score zero: practise moving on.</p>' : '') + '<div class="bars">' + keys.map(function (k) {
+        var p = k.split(':'), r = bt[k][0] / bt[k][1];
+        return '<div class="brow"><span>' + p[1] + ' ' + E(C.topicName(p[0], p[1])).slice(0, 22) + '</span><div class="bar"><i class="' + p[0] + '" style="width:' + Math.round(r * 100) + '%"></i></div><span class="muted">' + bt[k][0] + '/' + bt[k][1] + '</span></div>';
+      }).join('') + '</div></section>';
+      C.state.sims = (C.state.sims || []).concat([{ at: Date.now(), kind: S.exam, got: got, max: max, secs: Math.round((S.t1 - S.t0) / 1000) }]).slice(-100);
+      C.save();
+    }
     if (wrong.length) {
       h += '<section class="card"><h2>Went to the error notebook</h2><ul class="list">' + wrong.map(function (r) {
         return '<li>' + subjChip(r.q.s) + ' <span class="muted">' + r.q.t + ' ' + E(C.topicName(r.q.s, r.q.t)) + '</span><br>' + C.rich((r.q.q || '').slice(0, 160)) + '… <b>' + r.got + '/' + r.max + '</b></li>';
@@ -239,7 +301,11 @@
     h += '</section>';
     h += '<section class="tiles">' +
       tile('#/practice', 'Custom practice', 'Pick subject, topics, tier and length. Timed mode at exam pace.') +
+      tile('#/exam', 'Exam simulation', 'Paper 2 and Paper 4 style sittings on one clock, with a topic breakdown.') +
       tile('#/practice?tier=3', 'A* stretch', 'Multi-step and unfamiliar questions for the top grade.') +
+      tile('#/practice?kind=p6', 'Paper 6 skills', 'Variables, method, improvements, safety, tables: the Alternative to Practical.') +
+      tile('#/practice?kind=data', 'Tables and graphs', 'Fresh data every time: read, calculate, describe the trend.') +
+      tile('#/spell', 'Spelling', 'Hear the term, type it. Misspelt terms can lose the mark.') +
       tile('#/papers', 'Past paper tracker', 'Log every real past paper, the score and the topics you dropped.') +
       tile('#/errors', 'Error notebook', 'Spaced review: 1, 3, 7, 14 days. Cleared after three in a row.') +
       tile('#/map', 'Topic heat map', 'Every syllabus topic coloured by your recent scores.') +
@@ -265,10 +331,11 @@
     if (p.s) { setup.subjects = [p.s]; setup.topics = []; }
     if (p.t) setup.topics = [p.t];
     if (p.tier) setup.tiers = [+p.tier];
+    if (p.kind) { setup.kind = p.kind; setup.topics = []; setup.subjects = ['biology', 'chemistry', 'physics']; }
     var h = '<a class="back" href="#/">← Desk</a><h1>Custom practice</h1>';
     h += '<section class="card"><h3>Subjects</h3><div class="pills">' + subjectKeys.map(function (s) { return pill('subj', s, SUBJ[s].name, setup.subjects.indexOf(s) >= 0); }).join('') + '</div>';
     h += '<h3>Tier</h3><div class="pills">' + [1, 2, 3].map(function (t) { return pill('tier', t, C.TIERS[t], setup.tiers.indexOf(t) >= 0); }).join('') + '</div>';
-    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['written', 'Written and multiple choice']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
+    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['data', 'Tables and graphs'], ['written', 'Written and multiple choice'], ['p6', 'Paper 6 practical skills']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
     h += '<h3>Length</h3><div class="pills">' + [5, 10, 20, 30].map(function (n) { return pill('n', n, n + ' questions', setup.n === n); }).join('') + '</div>';
     h += '<h3>Timed</h3><div class="pills">' + pill('timed', 1, 'Exam pace: about 1 minute per mark', C.state.settings.timer) + '</div></section>';
     h += '<section class="card"><div class="spread"><h3>Topics</h3><button class="ghost sm" data-act="cleartopics">All topics</button></div><p class="muted small">Leave all off to practise every topic.</p>';
@@ -304,7 +371,7 @@
       var list = all.filter(function (e) { return e.s === s; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
       if (!list.length) return;
       h += '<section class="card"><h2>' + SUBJ[s].name + ' <span class="muted">' + list.length + '</span></h2><ul class="list">' + list.map(function (e) {
-        return '<li><div class="spread"><span class="muted small">' + e.t + ' ' + E(C.topicName(s, e.t)) + ' · wrong ' + e.wrong + '× · streak ' + e.streak + '/3 · due ' + (e.due <= d ? '<b>now</b>' : e.due) + '</span><button class="ghost sm" data-del="' + E(e.key) + '">Remove</button></div>' +
+        return '<li><div class="spread"><span class="muted small">' + e.t + ' ' + E(C.topicName(s, e.t)) + ' · wrong ' + e.wrong + '× · streak ' + e.streak + '/3' + (e.why ? ' · ' + E(e.why) : '') + ' · due ' + (e.due <= d ? '<b>now</b>' : e.due) + '</span><button class="ghost sm" data-del="' + E(e.key) + '">Remove</button></div>' +
           '<p>' + C.rich(e.title) + (e.gen ? ' <span class="chip">new numbers each time</span>' : '') + '</p>' + (e.given ? '<p class="muted small">You wrote: ' + E(e.given.slice(0, 160)) + '</p>' : '') + '</li>';
       }).join('') + '</ul></section>';
     });
@@ -423,6 +490,11 @@
     }).join('') + '</div>';
     h += '<p><b>Past papers:</b> ' + (papers.length ? papers.map(function (k) { return k + ' ' + C.state.papers[k].score + '/' + C.state.papers[k].max; }).join(', ') : 'none this week') + '</p>';
     h += '<p><b>Weakest now:</b> ' + (weak.length ? weak.map(function (w) { return SUBJ[w.s].name + ' ' + w.t + ' ' + E(C.topicName(w.s, w.t)); }).join(' · ') : 'not enough data yet') + '</p>';
+    var rc = C.reasonCounts(since), rk = Object.keys(rc).sort(function (a, b) { return rc[b] - rc[a]; });
+    if (rk.length) {
+      h += '<p><b>Why marks were lost:</b></p><div class="bars">' + rk.map(function (k) { return '<div class="brow"><span class="small">' + E(k) + '</span><div class="bar"><i style="width:' + Math.round(rc[k] / rc[rk[0]] * 100) + '%"></i></div><span class="muted">' + rc[k] + '</span></div>'; }).join('') + '</div>';
+      lines.push('Why marks were lost: ' + rk.map(function (k) { return k + ' ' + rc[k]; }).join(', '));
+    }
     h += '<p class="muted">' + C.daysTo(C.examDate()) + ' days to the first theory paper · streak ' + C.streak() + '</p></section>';
     h += '<button class="primary" data-act="copyreport">Copy as text</button><pre class="small" id="reptext">' + E(lines.join('\n')) + '</pre>';
     view.innerHTML = h;
@@ -525,11 +597,17 @@
     if (t.classList.contains('term')) { e.preventDefault(); showTerm(t); return; }
     if (t.dataset.say) { C.speak(t.dataset.say); return; }
     if (t.dataset.ci !== undefined && S) { check(+t.dataset.ci); return; }
+    if (t.dataset.reason) {
+      $$('[data-reason]').forEach(function (b) { b.classList.remove('on'); }); t.classList.add('on');
+      var cq = S && S.qs[S.i]; if (cq) { cq._reason = t.dataset.reason; if (cq.type === 'mcq') C.setReason(cq, t.dataset.reason); }
+      return;
+    }
     if (t.dataset.mk !== undefined) { $$('.mk').forEach(function (b) { b.classList.remove('on'); }); t.classList.add('on'); return; }
     if (t.dataset.pill) {
       if (t.dataset.pill === 'set') { var k = t.dataset.val; C.state.settings[k] = !C.state.settings[k]; C.save(); renderSync(); return; }
       togglePill(t.dataset.pill, t.dataset.val); return;
     }
+    if (t.dataset.sim) { var sp = t.dataset.sim.split(':'); examSim(sp[0], sp[1]); return; }
     if (t.dataset.drill) { var p = t.dataset.drill.split(':'); startSession(SUBJ[p[0]].name + ' ' + p[1] + ' · ' + C.topicName(p[0], p[1]), C.buildSet({ subjects: [p[0]], topics: [t.dataset.drill], n: 8 }), { timed: C.state.settings.timer, from: location.hash || '#/' }); return; }
     if (t.dataset.del) { delete C.state.errors[t.dataset.del]; C.save(); renderErrors(); return; }
     if (t.dataset.paper) { paperOpen = t.dataset.paper; renderPapers(); var f = $('#pform'); if (f) f.scrollIntoView({ behavior: 'smooth' }); return; }
@@ -561,7 +639,7 @@
   function render() {
     clearInterval(timerH);
     var h = (location.hash || '#/').split('?')[0];
-    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync };
+    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/spell': function () { C.renderSpell(view); } };
     (routes[h] || renderHome)();
     $$('.nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === h); });
     document.title = 'Coach · IGCSE sciences';

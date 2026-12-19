@@ -48,6 +48,7 @@ button,.btn{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(
 .qcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
 .qmeta{margin-bottom:10px}.cmdline{font-weight:700;letter-spacing:.02em;display:flex;justify-content:space-between}.marks{color:var(--muted);font-weight:500}
 .qtext{font:400 19px/1.6 var(--serif);white-space:pre-line;margin:8px 0 12px}
+.dtab{border-collapse:collapse;margin:6px 0 12px;font-variant-numeric:tabular-nums;background:var(--bg)}.dtab th,.dtab td{border:1px solid var(--line);padding:6px 14px;text-align:center}.dtab th{font-weight:600;font-size:14px}
 .term{font:inherit;color:inherit;background:none;border:0;padding:0;border-bottom:1.5px dotted var(--pine);border-radius:0;cursor:help}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.zhbtn{color:var(--warn)}
 .hint{background:var(--pine2);padding:10px 12px;border-radius:10px;margin:6px 0}.hint.zh{font-size:15px}
@@ -74,7 +75,7 @@ textarea{font:17px/1.5 var(--serif)}input:focus,textarea:focus{outline:2px solid
 .ptable{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}.phead,.prow{display:grid;grid-template-columns:1fr 70px 70px 70px;gap:6px;align-items:center;padding:6px 10px}.phead{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--line)}.prow{border-top:1px solid var(--line);font-size:14px}
 .pcell{padding:6px 4px;font-size:13px;color:var(--muted)}.pcell.good{background:var(--good);color:var(--ink)}.pcell.okish{background:var(--okish);color:var(--ink)}.pcell.mid{background:var(--mid);color:var(--ink)}.pcell.bad{background:var(--bad);color:var(--ink)}
 .formrow{display:flex;gap:16px;flex-wrap:wrap}.formrow label{display:flex;align-items:center;gap:6px}.formrow input{width:90px;margin:0}.formrow input[type=date]{width:170px}
-.report{border-width:2px}.bars{margin:10px 0}.brow{display:grid;grid-template-columns:90px 1fr 110px;gap:10px;align-items:center;margin:6px 0;font-size:14px}.brow .bar{height:10px}
+.report{border-width:2px}.bars{margin:10px 0}.brow{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;margin:6px 0;font-size:14px}.brow .bar{height:10px}
 pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 .dots li{margin:6px 0}.ex{font-family:var(--serif);border-left:3px solid var(--pine);padding-left:10px}
 .traps dt{font-weight:600;margin-top:12px;color:var(--warn)}.traps dd{margin:2px 0 0 0}
@@ -86,12 +87,16 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 </style>
 </head>
 <body>
-<header class="top"><div class="topin"><a class="brand" href="#/"><i></i>Coach</a><nav class="nav"><a href="#/">Desk</a><a href="#/practice">Practise</a><a href="#/errors">Errors</a><a href="#/papers">Past papers</a><a href="#/map">Map</a><a href="#/guide">Playbook</a><a href="../">Daybook ↗</a></nav></div></header>
+<header class="top"><div class="topin"><a class="brand" href="#/"><i></i>Coach</a><nav class="nav"><a href="#/">Desk</a><a href="#/practice">Practise</a><a href="#/exam">Exam</a><a href="#/errors">Errors</a><a href="#/papers">Past papers</a><a href="#/map">Map</a><a href="#/guide">Playbook</a><a href="../">Daybook ↗</a></nav></div></header>
 <main id="view"><p class="muted">Loading…</p></main>
 <div id="pop"></div><div id="toast" role="status"></div>
 <script src="js/core.js"></script>
 <script src="js/gloss.js"></script>
 <script src="js/gen.js"></script>
+<script src="js/gen-data.js"></script>
+<script src="js/bank-p6.js"></script>
+<script src="js/bank-more.js"></script>
+<script src="js/spell.js"></script>
 <script src="js/bank-chem.js"></script>
 <script src="js/bank-phys.js"></script>
 <script src="js/bank-bio.js"></script>

@@ -232,10 +232,10 @@
   };
 
   /* ---------- logging, streaks, spaced errors ---------- */
-  C.record = function (q, got, max, given) {
+  C.record = function (q, got, max, given, reason) {
     var st = C.state;
     var now = Date.now();
-    st.log.push({ at: now, id: q.id, g: q.gen || null, s: q.s, t: String(q.t), tier: q.tier || 1, got: got, max: max, cmd: q.cmd || '' });
+    st.log.push({ at: now, id: q.id, g: q.gen || null, s: q.s, t: String(q.t), tier: q.tier || 1, got: got, max: max, cmd: q.cmd || '', why: got < max ? (reason || null) : null, ex: q.exam || null });
     var d = C.today();
     st.days[d] = (st.days[d] || 0) + 1;
     var key = q.gen ? 'g:' + q.gen : q.id;
@@ -245,7 +245,7 @@
       st.errors[key] = {
         key: key, s: q.s, t: String(q.t), gen: q.gen || null, id: q.id, snap: q.gen ? q : null,
         title: (q.q || '').slice(0, 140), given: String(given || '').slice(0, 300),
-        box: 0, streak: 0, added: e ? e.added : now, wrong: (e ? e.wrong : 0) + 1, last: now,
+        why: reason || (e && e.why) || null, box: 0, streak: 0, added: e ? e.added : now, wrong: (e ? e.wrong : 0) + 1, last: now,
         due: C.addDays(d, 1)
       };
     } else if (e) {
@@ -257,6 +257,16 @@
       if (e.streak >= 3) { delete st.errors[key]; st.cleared = (st.cleared || 0) + 1; st.clearedLog = (st.clearedLog || []).concat([{ at: now, s: e.s, t: e.t }]).slice(-300); }
     }
     C.save();
+  };
+  C.setReason = function (q, reason) {
+    for (var i = C.state.log.length - 1; i >= 0; i--) if (C.state.log[i].id === q.id) { C.state.log[i].why = reason; break; }
+    var e = C.state.errors[q.gen ? 'g:' + q.gen : q.id]; if (e) e.why = reason;
+    C.save();
+  };
+  C.reasonCounts = function (since) {
+    var out = {};
+    C.state.log.forEach(function (l) { if (l.why && (!since || l.at >= since)) out[l.why] = (out[l.why] || 0) + 1; });
+    return out;
   };
   C.dueErrors = function () {
     var d = C.today();
