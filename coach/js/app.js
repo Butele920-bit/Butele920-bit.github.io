@@ -475,7 +475,9 @@
     var h = '<a class="back" href="#/">← Desk</a><h1>Past paper tracker</h1><p class="lead">Past papers are the best practice there is. Get them from your school (Cambridge School Support Hub) or the syllabus page. Do them timed, mark with the mark scheme, then log the score and the topics you lost marks on. Those topics feed the heat map and the warm-up.</p>';
     h += '<div class="pills">' + subjectKeys.map(function (s) { return '<a class="pill' + (s === paperSubj ? ' on' : '') + '" href="#/papers?s=' + s + '">' + SUBJ[s].name + '</a>'; }).join('') + '</div>';
     var tot = 0, totMax = 0; done.forEach(function (k) { tot += P[k].score; totMax += P[k].max; });
-    h += '<section class="stats"><div><b>' + done.length + '</b><span>papers logged</span></div><div><b>' + (totMax ? Math.round(tot / totMax * 100) + ' %' : '—') + '</b><span>average</span></div></section>';
+    var est = gradeEstimate(done.map(function (k) { return [k, P[k]]; }));
+    h += '<section class="stats"><div><b>' + done.length + '</b><span>papers logged</span></div><div><b>' + (totMax ? Math.round(tot / totMax * 100) + ' %' : '—') + '</b><span>average</span></div><div><b>' + (est ? est.g : '—') + '</b><span>rough grade' + (est ? ' (' + est.pct + ' %)' : '') + '</span></div></section>';
+    if (est) h += '<p class="muted small">Rough grade = the last three of each paper, weighted P2 30 %, P4 50 %, P6 20 %' + (est.missing.length ? ' (no ' + est.missing.join(', ') + ' logged yet, so it uses the others)' : '') + '. Real grade thresholds change every series: check the Cambridge grade threshold tables for the series you sat. ' + (est.next ? 'About <b>' + est.next[1] + ' more percentage points</b> for ' + est.next[0] + '.' : '') + '</p>';
     h += '<p class="muted small">Cambridge file names look like ' + sc + '_s24_qp_42 (question paper) and ' + sc + '_s24_ms_42 (mark scheme): s = May/June, w = Oct/Nov, m = Feb/March, then the year, then paper and variant. <a href="' + ({ biology: 'https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-biology-0610/', chemistry: 'https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-chemistry-0620/', physics: 'https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-physics-0625/' })[paperSubj] + '" target="_blank" rel="noopener">Official syllabus page</a>. Start with the newest papers: they match the current syllabus best.</p>';
     if (paperOpen) h += paperForm(paperOpen);
     h += '<div class="ptable"><div class="phead"><span>Series</span><span>P2</span><span>P4</span><span>P6</span></div>';
@@ -489,6 +491,19 @@
     h += '</div>' + (paperAll ? '' : '<button class="ghost wide" data-act="olderpapers">Show 2019–2021</button>');
     view.innerHTML = h;
   }
+  var BANDS = [['A*', 78], ['A', 67], ['B', 56], ['C', 45], ['D', 36], ['E', 27]];
+  function gradeEstimate(list) {
+    var W = { 2: 0.3, 4: 0.5, 6: 0.2 }, by = { 2: [], 4: [], 6: [] };
+    list.sort(function (a, b) { return String(a[1].date || '') < String(b[1].date || '') ? -1 : 1; }).forEach(function (x) { var pn = +x[0].split('_')[2].charAt(0); if (by[pn] && x[1].max) by[pn].push(x[1].score / x[1].max); });
+    var sum = 0, w = 0, missing = [];
+    [2, 4, 6].forEach(function (pn) { var l = by[pn].slice(-3); if (!l.length) { missing.push('P' + pn); return; } sum += W[pn] * l.reduce(function (s, v) { return s + v; }, 0) / l.length; w += W[pn]; });
+    if (!w) return null;
+    var pct = Math.round(sum / w * 100), g = 'U', next = null;
+    for (var i = 0; i < BANDS.length; i++) if (pct >= BANDS[i][1]) { g = BANDS[i][0]; if (i > 0) next = [BANDS[i - 1][0], BANDS[i - 1][1] - pct]; break; }
+    if (g === 'U') next = ['E', BANDS[BANDS.length - 1][1] - pct];
+    return { pct: pct, g: g, next: next, missing: missing };
+  }
+  C.gradeEstimate = gradeEstimate;
   function paperForm(code) {
     var r = C.state.papers[code] || {}, pn = +code.split('_')[2].charAt(0), max = PAPERS[pn][1];
     var s = paperSubj;
