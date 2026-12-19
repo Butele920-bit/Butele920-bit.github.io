@@ -1,6 +1,6 @@
 /* Offline support for Daybook and Coach. Network first, cache as fallback, so updates always show when online. */
-var CACHE = 'igcse-desk-v8';
-var CORE = ['./', './index.html', './coach/', './coach/index.html', './coach/js/core.js', './coach/js/gloss.js', './coach/js/gen.js', './coach/js/gen-data.js', './coach/js/gen-more.js', './coach/js/gen-extra.js', './coach/js/bank-p6.js', './coach/js/bank-more.js', './coach/js/bank-mcq.js', './coach/js/bank-daybook.js', './coach/js/spell.js', './coach/js/print.js', './coach/js/defs.js', './coach/js/cards.js', './coach/js/bank-chem.js', './coach/js/bank-phys.js', './coach/js/bank-bio.js', './coach/js/guide.js', './coach/js/app.js', './coach/icon.svg', './coach/manifest.webmanifest', './daily/'];
+var CACHE = 'igcse-desk-v9';
+var CORE = ['./', './index.html', './coach/', './coach/index.html', './coach/js/core.js', './coach/js/gloss.js', './coach/js/gen.js', './coach/js/gen-data.js', './coach/js/gen-more.js', './coach/js/gen-extra.js', './coach/js/bank-p6.js', './coach/js/bank-more.js', './coach/js/bank-mcq.js', './coach/js/bank-astar.js', './coach/js/bank-daybook.js', './coach/js/spell.js', './coach/js/print.js', './coach/js/defs.js', './coach/js/cards.js', './coach/js/bank-chem.js', './coach/js/bank-phys.js', './coach/js/bank-bio.js', './coach/js/guide.js', './coach/js/app.js', './coach/icon.svg', './coach/manifest.webmanifest', './daily/'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(CORE.map(function (u) { return c.add(u).catch(function () {}); })); }).then(function () { return self.skipWaiting(); }));
 });
