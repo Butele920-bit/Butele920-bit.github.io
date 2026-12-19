@@ -351,6 +351,7 @@
       tile('#/practice?kind=data', 'Tables and graphs', 'Fresh data every time: read, calculate, describe the trend.') +
       tile('#/practice?kind=daybook', 'Daybook bank (606)', 'Every Daybook question, now with the error notebook, spaced review and the topic map.') +
       tile('#/practice?kind=order', 'Explanation chains', 'Put the steps in order. Trains the logic of 6-mark answers.') +
+      tile('#/print', 'Print a worksheet', 'For days with no screen: paper practice with a mark scheme at the back.') +
       tile('#/spell', 'Spelling', 'Hear the term, type it. Misspelt terms can lose the mark.') +
       tile('#/papers', 'Past paper tracker', 'Log every real past paper, the score and the topics you dropped.') +
       tile('#/errors', 'Error notebook', 'Spaced review: 1, 3, 7, 14 days. Cleared after three in a row.') +
@@ -721,7 +722,7 @@
   function render() {
     clearInterval(timerH);
     var h = (location.hash || '#/').split('?')[0];
-    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/plan': renderPlan, '#/spell': function () { C.renderSpell(view); } };
+    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/plan': renderPlan, '#/spell': function () { C.renderSpell(view); }, '#/print': function () { C.renderPrint(view); } };
     (routes[h] || renderHome)();
     $$('.nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === h); });
     document.title = 'Coach · IGCSE sciences';
