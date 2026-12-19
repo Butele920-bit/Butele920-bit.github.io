@@ -333,6 +333,8 @@
     h += '<section class="card accent"><div class="spread"><div><h2>Today’s warm-up</h2><p class="muted">10 questions, about 15 minutes: due errors first, then your weakest topics, then a mix of all three sciences.</p></div>' +
       '<button class="primary" data-go="warmup">Start</button></div></section>';
     if (due) h += '<section class="card"><div class="spread"><div><h2>' + due + ' error' + (due > 1 ? 's' : '') + ' due</h2><p class="muted">Get each one right three times in a row to clear it. ' + totalErr + ' in the notebook.</p></div><button class="primary" data-go="errors-due">Review</button></div></section>';
+    var cdue = C.cardsDue ? C.cardsDue() : 0;
+    h += '<section class="card"><div class="spread"><div><h2>Definitions' + (cdue ? ': ' + cdue + ' due' : '') + '</h2><p class="muted">' + C.DEFS.length + ' exam definitions on spaced cards. Five minutes a day.</p></div><button class="primary" onclick="location.hash=\'#/cards\'">' + (cdue ? 'Review' : 'Open') + '</button></div></section>';
     h += '<section class="card"><h2>Practise by subject</h2><div class="subjgrid">' + subjectKeys.map(function (s) {
       var n = C.BANK.filter(function (b) { return b.s === s; }).length, g = C.GENS.filter(function (x) { return x.s === s; }).length;
       return '<a class="subj ' + s + '" href="#/practice?s=' + s + '"><b>' + SUBJ[s].name + '</b><span>' + SUBJ[s].code + '</span><small>' + n + ' written · ' + g + ' calculation generators</small></a>';
@@ -722,7 +724,7 @@
   function render() {
     clearInterval(timerH);
     var h = (location.hash || '#/').split('?')[0];
-    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/plan': renderPlan, '#/spell': function () { C.renderSpell(view); }, '#/print': function () { C.renderPrint(view); } };
+    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/plan': renderPlan, '#/spell': function () { C.renderSpell(view); }, '#/print': function () { C.renderPrint(view); }, '#/cards': function () { C.renderCards(view); } };
     (routes[h] || renderHome)();
     $$('.nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === h); });
     document.title = 'Coach · IGCSE sciences';
