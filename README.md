@@ -12,6 +12,10 @@ Daybook – IGCSE Biology, Chemistry & Physics revision desk (0610, 0620, 0625, 
   - Error notebook with spaced review (1, 3, 7, 14 days; cleared after three correct in a row) and reasons for lost marks
   - Past paper tracker (log real papers, scores and lost topics), topic heat map, weekly report, plan to April
   - Spelling drill with read-aloud; tap a dotted term for its Chinese, Chinese hints only on hard logic
+  - All 606 Daybook questions imported, with tap-to-tick mark-scheme points
+  - 162 exam definitions on spaced-review cards (write it, or say it and flip)
+  - Printable worksheets (subjects, weak topics or error notebook) with a formula sheet and mark scheme at the back
+  - Rough grade estimate from logged past papers; wrong answers link to the Daybook topic notes
   - Works offline after one visit (Add to Home Screen on iPad)
 - `/daily/` – 片刻 daily page.
 
