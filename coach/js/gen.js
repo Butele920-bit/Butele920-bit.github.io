@@ -174,6 +174,20 @@
       zh: '阴极：比氢不活泼的金属析出，否则放出氢气。阳极：浓的卤化物放出卤素，否则放出氧气。熔融盐直接得到金属和非金属。' };
   });
 
+  add('c-formula', 'chemistry', '2', 1, 'Deduce', 'Ionic formula from ions', function () {
+    var cat = P([['sodium', 'Na', 1], ['potassium', 'K', 1], ['lithium', 'Li', 1], ['silver', 'Ag', 1], ['ammonium', 'NH_4', 1, true], ['magnesium', 'Mg', 2], ['calcium', 'Ca', 2], ['copper(II)', 'Cu', 2], ['zinc', 'Zn', 2], ['iron(II)', 'Fe', 2], ['aluminium', 'Al', 3], ['iron(III)', 'Fe', 3]]);
+    var an = P([['chloride', 'Cl', 1], ['bromide', 'Br', 1], ['hydroxide', 'OH', 1, true], ['nitrate', 'NO_3', 1, true], ['oxide', 'O', 2], ['sulfide', 'S', 2], ['sulfate', 'SO_4', 2, true], ['carbonate', 'CO_3', 2, true]]);
+    function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+    function part(sym, n, poly) { return n === 1 ? sym : (poly ? '(' + sym + ')_' + n : sym + '_' + n); }
+    function f(nc, na) { return part(cat[1], nc, cat[3]) + part(an[1], na, an[3]); }
+    var g = gcd(cat[2], an[2]), nc = an[2] / g, na = cat[2] / g;
+    var right = f(nc, na), cands = [f(1, 1), f(na, nc), f(nc + 1, na), f(nc, na + 1), cat[1] + (nc > 1 ? nc : '') + an[1] + (na > 1 ? na : '')].filter(function (x, i, arr) { return x !== right && arr.indexOf(x) === i; });
+    var ch = C.shuffle([right].concat(C.shuffle(cands).slice(0, 3)));
+    var chg = function (n, sgn) { return (n > 1 ? n : '') + sgn; };
+    return { type: 'mcq', marks: 1, q: 'What is the formula of ' + cat[0] + ' ' + an[0] + '? The ions are ' + cat[1] + '^{' + chg(cat[2], '+') + '} and ' + an[1] + '^{' + chg(an[2], '−') + '}.', choices: ch, ans: ch.indexOf(right),
+      why: 'Balance the charges: ' + nc + ' × (+' + cat[2] + ') = +' + nc * cat[2] + ' and ' + na + ' × (−' + an[2] + ') = −' + na * an[2] + '. Use brackets when there is more than one of a group ion such as SO_4 or OH.' };
+  });
+
   /* ================= PHYSICS ================= */
   add('p-speed', 'physics', '1', 1, 'Calculate', 'Speed', function () {
     var mode = R(0, 2), d = R(12, 960), t = R(4, 120), v = d / t;

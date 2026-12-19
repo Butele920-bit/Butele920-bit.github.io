@@ -27,6 +27,7 @@
       if (o.kind === 'written' && it.calc) return false;
       if (o.kind === 'p6' && !it.p6) return false;
       if (o.kind === 'data' && !it.data) return false;
+      if (o.kind === 'order' && !(it.b && it.b.type === 'order')) return false;
       return true;
     });
     if (!items.length) return [];
@@ -138,6 +139,12 @@
     if (q.type === 'mcq') {
       if (!q._order) q._order = C.shuffle(q.choices.map(function (_, i) { return i; }));
       h += '<div class="choices">' + q._order.map(function (ci, k) { return '<button class="choice" data-ci="' + ci + '"><b>' + 'ABCD'[k] + '</b> ' + C.rich(q.choices[ci]) + '</button>'; }).join('') + '</div>';
+    } else if (q.type === 'order') {
+      if (!q._order) q._order = C.shuffle(q.steps.map(function (_, i) { return i; }));
+      q._picked = q._picked || [];
+      h += '<p class="muted small">Tap the steps in the right order.</p><ol class="picked">' + q._picked.map(function (i) { return '<li>' + C.glossed(q.steps[i]) + '</li>'; }).join('') + '</ol>' +
+        '<div class="choices">' + q._order.filter(function (i) { return q._picked.indexOf(i) < 0; }).map(function (i) { return '<button class="choice" data-step="' + i + '">' + C.rich(q.steps[i]) + '</button>'; }).join('') + '</div>' +
+        '<div class="row"><button class="ghost" data-act="undo"' + (q._picked.length ? '' : ' disabled') + '>Undo</button>' + (q._picked.length === q.steps.length ? '<button class="primary" data-act="checkorder">Check order</button>' : '') + '</div>';
     } else if (q.type === 'num') {
       h += '<div class="numrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="Your answer"><span class="unit">' + C.rich(q.unit || '') + '</span></div>' +
         '<textarea id="work" rows="2" placeholder="Working (optional, but write it in the exam)"></textarea>' +
@@ -232,13 +239,28 @@
     var btn = $('[data-act="check"]'); if (btn) btn.remove();
     fb.innerHTML = h + (got < q.marks ? reasonBlock() : '') + nextButton();
   }
+  function checkOrder() {
+    var q = S.qs[S.i];
+    if (q._answered) return;
+    clearInterval(timerH);
+    var right = 0;
+    q._picked.forEach(function (v, i) { if (v === i) right++; });
+    var n = q.steps.length, got = right === n ? 2 : right >= n - 2 ? 1 : 0;
+    q._answered = true;
+    var h = '<p class="verdict">' + (got === 2 ? '✓ All in order' : right + ' of ' + n + ' in the right place') + '</p><ol class="work">' + q.steps.map(function (st, i) { return '<li' + (q._picked[i] === i ? '' : ' class="miss"') + '>' + C.glossed(st) + '</li>'; }).join('') + '</ol><p>' + C.glossed(q.why || '') + '</p>' +
+      '<button class="ghost sm" data-act="speakorder">🔊 Read the chain</button>';
+    finishQ(q, got, q._picked.map(function (i) { return i + 1; }).join(','), Math.round((Date.now() - S.qt0) / 1000));
+    $('.row', view) && $$('[data-act="undo"], [data-act="checkorder"]').forEach(function (b) { b.remove(); });
+    $$('[data-step]').forEach(function (b) { b.disabled = true; });
+    $('#fb').innerHTML = feedbackBlock(q, got, h) + (got < 2 ? reasonBlock() : '') + nextButton();
+  }
   function finishQ(q, got, given, secs) {
     S.res[S.i] = { q: q, got: got, max: q.marks, secs: secs };
     C.record(q, got, q.marks, given, q._reason);
   }
   function next() {
     var q = S.qs[S.i];
-    if (q.type !== 'mcq') {
+    if (q.type !== 'mcq' && q.type !== 'order') {
       var on = $('.mk.on');
       var got = on ? +on.dataset.mk : q._got;
       finishQ(q, got, q._given, q._secs);
@@ -305,6 +327,7 @@
       tile('#/practice?tier=3', 'A* stretch', 'Multi-step and unfamiliar questions for the top grade.') +
       tile('#/practice?kind=p6', 'Paper 6 skills', 'Variables, method, improvements, safety, tables: the Alternative to Practical.') +
       tile('#/practice?kind=data', 'Tables and graphs', 'Fresh data every time: read, calculate, describe the trend.') +
+      tile('#/practice?kind=order', 'Explanation chains', 'Put the steps in order. Trains the logic of 6-mark answers.') +
       tile('#/spell', 'Spelling', 'Hear the term, type it. Misspelt terms can lose the mark.') +
       tile('#/papers', 'Past paper tracker', 'Log every real past paper, the score and the topics you dropped.') +
       tile('#/errors', 'Error notebook', 'Spaced review: 1, 3, 7, 14 days. Cleared after three in a row.') +
@@ -335,7 +358,7 @@
     var h = '<a class="back" href="#/">← Desk</a><h1>Custom practice</h1>';
     h += '<section class="card"><h3>Subjects</h3><div class="pills">' + subjectKeys.map(function (s) { return pill('subj', s, SUBJ[s].name, setup.subjects.indexOf(s) >= 0); }).join('') + '</div>';
     h += '<h3>Tier</h3><div class="pills">' + [1, 2, 3].map(function (t) { return pill('tier', t, C.TIERS[t], setup.tiers.indexOf(t) >= 0); }).join('') + '</div>';
-    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['data', 'Tables and graphs'], ['written', 'Written and multiple choice'], ['p6', 'Paper 6 practical skills']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
+    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['data', 'Tables and graphs'], ['written', 'Written and multiple choice'], ['p6', 'Paper 6 practical skills'], ['order', 'Put the steps in order']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
     h += '<h3>Length</h3><div class="pills">' + [5, 10, 20, 30].map(function (n) { return pill('n', n, n + ' questions', setup.n === n); }).join('') + '</div>';
     h += '<h3>Timed</h3><div class="pills">' + pill('timed', 1, 'Exam pace: about 1 minute per mark', C.state.settings.timer) + '</div></section>';
     h += '<section class="card"><div class="spread"><h3>Topics</h3><button class="ghost sm" data-act="cleartopics">All topics</button></div><p class="muted small">Leave all off to practise every topic.</p>';
@@ -597,9 +620,10 @@
     if (t.classList.contains('term')) { e.preventDefault(); showTerm(t); return; }
     if (t.dataset.say) { C.speak(t.dataset.say); return; }
     if (t.dataset.ci !== undefined && S) { check(+t.dataset.ci); return; }
+    if (t.dataset.step !== undefined && S) { var oq = S.qs[S.i]; if (!oq._answered) { oq._picked.push(+t.dataset.step); var keepT = S.qt0; renderSession(); S.qt0 = keepT; tick(); } return; }
     if (t.dataset.reason) {
       $$('[data-reason]').forEach(function (b) { b.classList.remove('on'); }); t.classList.add('on');
-      var cq = S && S.qs[S.i]; if (cq) { cq._reason = t.dataset.reason; if (cq.type === 'mcq') C.setReason(cq, t.dataset.reason); }
+      var cq = S && S.qs[S.i]; if (cq) { cq._reason = t.dataset.reason; if (cq.type === 'mcq' || cq.type === 'order') C.setReason(cq, t.dataset.reason); }
       return;
     }
     if (t.dataset.mk !== undefined) { $$('.mk').forEach(function (b) { b.classList.remove('on'); }); t.classList.add('on'); return; }
@@ -622,6 +646,10 @@
     if (act === 'hint' && q) $('#hintbox').innerHTML = '<p class="hint">' + C.glossed(q.hint) + '</p>';
     if (act === 'zh' && q) $('#hintbox').innerHTML = '<p class="hint zh">' + E(q.zh) + '</p>';
     if (act === 'check') check();
+    if (act === 'checkorder') checkOrder();
+    if (act === 'undo' && q && !q._answered) { q._picked.pop(); var kt = S.qt0; renderSession(); S.qt0 = kt; tick(); }
+    if (act === 'speakorder' && q) C.speak(q.steps.join('. '));
+    if (act === 'mcqmode') { }
     if (act === 'next') next();
     if (act === 'cleartopics') { setup.topics = []; renderPractice(); }
     if (act === 'startcustom') startSession('Custom practice', C.buildSet(setup), { timed: C.state.settings.timer, from: '#/practice' });
