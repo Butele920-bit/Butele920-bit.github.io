@@ -20,7 +20,7 @@
     ['glucose', 'C_6H_12O_6', 180], ['aluminium oxide', 'Al_2O_3', 102], ['potassium chloride', 'KCl', 74.5], ['nitric acid', 'HNO_3', 63],
     ['calcium hydroxide', 'Ca(OH)_2', 74], ['magnesium chloride', 'MgCl_2', 95], ['sodium carbonate', 'Na_2CO_3', 106], ['zinc oxide', 'ZnO', 81]
   ];
-  var MR_HINT = 'Ar values: H = 1, C = 12, N = 14, O = 16, Na = 23, Mg = 24, Al = 27, S = 32, Cl = 35.5, K = 39, Ca = 40, Fe = 56, Cu = 64, Zn = 65';
+  var MR_HINT = 'A_r values: H = 1, C = 12, N = 14, O = 16, Na = 23, Mg = 24, Al = 27, S = 32, Cl = 35.5, K = 39, Ca = 40, Fe = 56, Cu = 64, Zn = 65';
 
   add('c-mr', 'chemistry', '3', 1, 'Calculate', 'Relative formula mass', function () {
     var c = P(CMP);
@@ -96,7 +96,7 @@
         work: ['percentage yield = actual ÷ theoretical × 100', '= ' + act + ' ÷ ' + th + ' × 100 = ' + F(act / th * 100, 3) + ' %'] });
     }
     var tot = S(R(40, 100) / 10, 2), pur = R(70, 98), pure = S(tot * pur / 100, 3);
-    return num({ q: 'A ' + tot + ' g sample of impure aspirin contains ' + pure + ' g of pure aspirin. Calculate the percentage purity.', ans: pure / tot * 100, unit: '%', tol: { rel: 0.01 },
+    return num({ q: 'A sample of impure aspirin has a mass of ' + tot + ' g and contains ' + pure + ' g of pure aspirin. Calculate the percentage purity.', ans: pure / tot * 100, unit: '%', tol: { rel: 0.01 },
       work: ['percentage purity = mass of pure substance ÷ mass of sample × 100', '= ' + F(pure / tot * 100, 3) + ' %'] });
   });
   add('c-emp', 'chemistry', '3', 2, 'Deduce', 'Empirical formula', function () {

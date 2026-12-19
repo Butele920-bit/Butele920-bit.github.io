@@ -44,7 +44,7 @@
       zh: '质量不变的点 = 溶液水势与细胞水势相等，没有净的水分移动。' };
   });
   add('d-gas', 'chemistry', '6', 2, 'Calculate', 'Rate table: mean rate in an interval', function () {
-    var vmax = R(60, 96), k = 0.03 + Math.random() * 0.04;
+    var vmax = R(60, 96), k = 0.012 + Math.random() * 0.012;
     var times = [0, 30, 60, 90, 120, 150, 180];
     var rows = times.map(function (t) { return [t, Math.round(vmax * (1 - Math.exp(-k * t)))]; });
     var i = R(1, 3), t1 = rows[i][0], t2 = rows[i + 1][0], v1 = rows[i][1], v2 = rows[i + 1][1];

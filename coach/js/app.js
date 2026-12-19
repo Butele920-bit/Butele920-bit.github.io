@@ -103,10 +103,26 @@
   function startSession(title, qs, opts) {
     if (!qs.length) { toast('No questions match. Try a wider choice.'); return; }
     S = { title: title, qs: qs, i: 0, res: [], timed: !!(opts && opts.timed), total: (opts && opts.total) || 0, exam: (opts && opts.exam) || null, t0: Date.now(), qt0: Date.now(), done: false, from: (opts && opts.from) || '#/' };
+    saveS();
     location.hash = '#/session';
     render();
   }
   C.startSession = startSession;
+  function saveS() {
+    try {
+      if (!S || S.done) { localStorage.removeItem('coach-session'); return; }
+      S.elapsed = Date.now() - S.t0;
+      localStorage.setItem('coach-session', JSON.stringify(S));
+    } catch (e) {}
+  }
+  function savedSession() { try { var x = JSON.parse(localStorage.getItem('coach-session') || 'null'); return x && !x.done && x.qs && x.i < x.qs.length ? x : null; } catch (e) { return null; } }
+  function resume() {
+    var x = savedSession(); if (!x) return;
+    S = x; S.t0 = Date.now() - (S.elapsed || 0); S.qt0 = Date.now();
+    var q = S.qs[S.i]; if (q && q._answered && q.type !== 'mcq' && q.type !== 'order') { delete q._answered; }
+    if (q && q._answered) { S.i = Math.min(S.i + 1, S.qs.length - 1); }
+    location.hash = '#/session'; render();
+  }
 
   function qhtml(text) {
     return String(text).split(/\n\n/).map(function (blk) {
@@ -257,6 +273,7 @@
   function finishQ(q, got, given, secs) {
     S.res[S.i] = { q: q, got: got, max: q.marks, secs: secs };
     C.record(q, got, q.marks, given, q._reason);
+    saveS();
   }
   function next() {
     var q = S.qs[S.i];
@@ -267,6 +284,7 @@
     }
     if (S.i + 1 >= S.qs.length) { S.done = true; S.t1 = Date.now(); }
     else S.i++;
+    saveS();
     render();
     window.scrollTo(0, 0);
   }
@@ -308,6 +326,9 @@
     var h = '<section class="hero"><div><p class="eyebrow">IGCSE 0610 · 0620 · 0625 · Extended</p><h1>Coach</h1><p class="lead">Practice that keeps coming. Every wrong answer returns until you get it right three times.</p></div>' +
       '<div class="count"><span class="num">' + dl + '</span><span class="lbl">days to the first theory paper<br><span class="muted">' + ed + '</span></span></div></section>';
     h += '<section class="stats"><div><b>' + today + '</b><span>answered today</span></div><div><b>' + st + '</b><span>day streak</span></div><div><b>' + due + '</b><span>errors due</span></div><div><b>' + (C.state.cleared || 0) + '</b><span>errors cleared</span></div></section>';
+    var sv = savedSession();
+    if (sv) h += '<section class="card"><div class="spread"><div><h2>Carry on</h2><p class="muted">' + E(sv.title) + ' · question ' + (sv.i + 1) + ' of ' + sv.qs.length + '</p></div><button class="primary" data-act="resume">Resume</button></div></section>';
+    if (!C.state.log.length) h += '<section class="card"><h2>Start here</h2><ol class="dots"><li>Do <b>today’s warm-up</b> below. Answer in English, in full sentences.</li><li>Tap any dotted word to see its Chinese. Use <b>中文提示</b> only when the logic is really stuck.</li><li>Anything you miss goes to the <b>error notebook</b> and comes back in 1, 3 and 7 days.</li><li>Every past paper you do: log it in the <b>past paper tracker</b>.</li><li>Every Sunday: send the <b>weekly report</b>.</li></ol><a href="#/plan">The plan to April →</a></section>';
     h += '<section class="card accent"><div class="spread"><div><h2>Today’s warm-up</h2><p class="muted">10 questions, about 15 minutes: due errors first, then your weakest topics, then a mix of all three sciences.</p></div>' +
       '<button class="primary" data-go="warmup">Start</button></div></section>';
     if (due) h += '<section class="card"><div class="spread"><div><h2>' + due + ' error' + (due > 1 ? 's' : '') + ' due</h2><p class="muted">Get each one right three times in a row to clear it. ' + totalErr + ' in the notebook.</p></div><button class="primary" data-go="errors-due">Review</button></div></section>';
@@ -333,6 +354,7 @@
       tile('#/errors', 'Error notebook', 'Spaced review: 1, 3, 7, 14 days. Cleared after three in a row.') +
       tile('#/map', 'Topic heat map', 'Every syllabus topic coloured by your recent scores.') +
       tile('#/guide', 'Exam playbook', 'Command words, traps that lose marks, phrases that score.') +
+      tile('#/plan', 'Plan to April', 'Four phases from now to the exam, with a normal day for each.') +
       tile('#/report', 'Weekly report', 'One card to screenshot and send.') +
       tile('#/sync', 'Backup and settings', 'Move progress to another device. Timer and reading options.') +
       tile('../', 'Daybook', 'Notes, sheets, definitions, mocks and the plan.') +
@@ -559,6 +581,27 @@
     startSession('Command word drill', qsArr, { from: '#/guide?tab=commands' });
   }
 
+  /* ---------- plan ---------- */
+  function renderPlan() {
+    var ed = C.examDate(), p = ed.split('-');
+    var exam = new Date(+p[0], +p[1] - 1, +p[2]);
+    var d = function (days) { var x = new Date(exam); x.setDate(x.getDate() - days); return C.today(x); };
+    var phases = [
+      ['Build', C.today(), d(85), 'Finish every topic in Daybook. In Coach: the warm-up every day, then drill the topic you studied. Calculations and Paper 6 skills twice a week.', ['Daybook section, then Coach topic drill (8 questions)', 'Warm-up (10 questions)', 'Error notebook: everything due', 'Saturday: one Paper 2 style simulation per subject']],
+      ['Past papers', d(84), d(29), 'Now the past papers carry the work. Two per week per subject, alternating Paper 4 and Paper 2, plus one Paper 6 a week. Mark strictly and log every one.', ['Past paper (timed) or exam simulation', 'Log score and lost topics in the tracker', 'Drill the two weakest topics on the heat map', 'Error notebook every day']],
+      ['Exam mode', d(28), d(4), 'Daybook’s last-month sprint plus full timed papers. Fix weaknesses; do not start new material.', ['Daybook sprint set', 'Paper 4 style simulation for one subject', 'Error notebook', 'Playbook: one subject’s traps each day']],
+      ['Final days', d(3), ed, 'Light and calm. Definitions, traps, phrases that score. Sleep.', ['Definitions (Daybook)', 'Playbook traps and phrases', 'Ten-question warm-up only']]
+    ];
+    var today = C.today();
+    var h = '<a class="back" href="#/">← Desk</a><h1>The plan to April</h1><p class="lead">Four phases, counted back from your first theory paper on ' + ed + ' (change it in Daybook’s plan). About 60–90 minutes a day in Coach on top of Daybook.</p>';
+    phases.forEach(function (ph) {
+      var now = today >= ph[1] && today <= ph[2];
+      h += '<section class="card' + (now ? ' accent' : '') + '"><div class="spread"><h2>' + ph[0] + (now ? ' <span class="chip tier2">now</span>' : '') + '</h2><span class="muted small">' + ph[1] + ' → ' + ph[2] + '</span></div><p>' + E(ph[3]) + '</p><p class="sublabel">A normal day</p><ol class="dots">' + ph[4].map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ol></section>';
+    });
+    h += '<section class="card"><h2>Targets that predict an A</h2><ul class="dots"><li>Error notebook under 30 items, and cleared faster than it grows.</li><li>Every heat-map topic green or light green by the end of February.</li><li>Past paper scores above 75 % in March, marked strictly.</li><li>No blank answers: in timed sittings, every question attempted.</li></ul></section>';
+    view.innerHTML = h;
+  }
+
   /* ---------- sync and settings ---------- */
   function renderSync() {
     var st = C.state.settings;
@@ -646,6 +689,7 @@
     if (act === 'hint' && q) $('#hintbox').innerHTML = '<p class="hint">' + C.glossed(q.hint) + '</p>';
     if (act === 'zh' && q) $('#hintbox').innerHTML = '<p class="hint zh">' + E(q.zh) + '</p>';
     if (act === 'check') check();
+    if (act === 'resume') resume();
     if (act === 'checkorder') checkOrder();
     if (act === 'undo' && q && !q._answered) { q._picked.pop(); var kt = S.qt0; renderSession(); S.qt0 = kt; tick(); }
     if (act === 'speakorder' && q) C.speak(q.steps.join('. '));
@@ -667,7 +711,7 @@
   function render() {
     clearInterval(timerH);
     var h = (location.hash || '#/').split('?')[0];
-    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/spell': function () { C.renderSpell(view); } };
+    var routes = { '#/': renderHome, '#/session': renderSession, '#/practice': renderPractice, '#/errors': renderErrors, '#/map': renderMap, '#/papers': renderPapers, '#/report': renderReport, '#/guide': renderGuide, '#/sync': renderSync, '#/exam': renderExam, '#/plan': renderPlan, '#/spell': function () { C.renderSpell(view); } };
     (routes[h] || renderHome)();
     $$('.nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === h); });
     document.title = 'Coach · IGCSE sciences';
