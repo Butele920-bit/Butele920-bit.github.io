@@ -166,10 +166,22 @@
     }
     return true;
   }
+  var STOP = ' that this with from have they their there then than when what which into onto also only each will would should could about because while where these those been being were does done more most less such some many much very must make made used uses using give gives given show shows shown other same both between after before over under your them it\'s its the and for are was not but can use per one two three four five '.split(' ');
+  function fuzzyHit(a, text) {
+    var words = C.norm(text).trim().split(' ').filter(function (w) { return (w.length >= 4 || /\d/.test(w)) && STOP.indexOf(w) < 0; });
+    if (!words.length) return false;
+    var hit = 0;
+    words.forEach(function (w) {
+      if (/\d/.test(w)) { if (a.indexOf(' ' + w.replace(/[.,]$/, '')) >= 0) hit++; return; }
+      var stem = w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w.replace(/(es|s|ed|ing)$/, '');
+      if (a.indexOf(' ' + stem) >= 0 || a.indexOf(stem) >= 0 && stem.length >= 6) hit++;
+    });
+    return hit / words.length >= 0.6;
+  }
   C.markText = function (answer, points, max) {
     var a = C.norm(answer);
     var res = points.map(function (p) {
-      var hit = (p.k || []).some(function (alt) { return altHit(a, alt); });
+      var hit = p.k ? p.k.some(function (alt) { return altHit(a, alt); }) : fuzzyHit(a, p.t);
       return { t: p.t, hit: hit };
     });
     var got = res.filter(function (r) { return r.hit; }).length;

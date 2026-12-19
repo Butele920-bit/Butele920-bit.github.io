@@ -28,6 +28,7 @@
       if (o.kind === 'p6' && !it.p6) return false;
       if (o.kind === 'data' && !it.data) return false;
       if (o.kind === 'order' && !(it.b && it.b.type === 'order')) return false;
+      if (o.kind === 'daybook' && !(it.b && it.b.src === 'daybook')) return false;
       return true;
     });
     if (!items.length) return [];
@@ -241,11 +242,11 @@
       var m = C.markText(ans, q.points, q.marks);
       got = m.got;
       var vag = C.vagueCheck(ans, q.s);
-      h = '<p class="verdict">Suggested: ' + got + ' / ' + q.marks + '</p><ul class="pts">' + m.res.map(function (r) {
-        return '<li class="' + (r.hit ? 'hit' : 'miss') + '">' + (r.hit ? '✓ ' : '✗ ') + C.glossed(r.t) + '</li>';
-      }).join('') + '</ul>';
+      h = '<p class="verdict">Suggested: ' + got + ' / ' + q.marks + '</p><p class="muted small">' + (q.auto ? 'Mark-scheme points from Daybook. Tap a point to tick or untick it.' : 'Tap a point to tick or untick it if the checker got it wrong.') + '</p><ul class="pts">' + m.res.map(function (r, i) {
+        return '<li class="' + (r.hit ? 'hit' : 'miss') + '" data-pt="' + i + '"><span class="tick">' + (r.hit ? '✓' : '✗') + '</span> ' + C.rich(r.t) + '</li>';
+      }).join('') + '</ul>' + (q.points.length > q.marks ? '<p class="muted small">Any ' + q.marks + ' of these points score full marks.</p>' : '');
       if (vag.length) h += '<div class="vague"><b>Exam English check</b><ul>' + vag.map(function (v) { return '<li>' + E(v) + '</li>'; }).join('') + '</ul></div>';
-      h += '<details open><summary>Model answer</summary><p class="model">' + C.glossed(q.model || '') + '</p><button class="ghost sm" data-act="speakmodel">🔊 Read model answer</button></details>';
+      h += '<details open><summary>Model answer</summary><p class="model">' + C.glossed(q.model || q.points.map(function (p) { return p.t; }).join(' ')) + '</p><button class="ghost sm" data-act="speakmodel">🔊 Read model answer</button></details>';
       h += '<p class="muted small">The checker looks for key ideas, not exact words. If you said the same idea another way, give yourself the mark.</p>';
       h = feedbackBlock(q, got, h) + keepButtons(q, got);
     }
@@ -348,6 +349,7 @@
       tile('#/practice?tier=3', 'A* stretch', 'Multi-step and unfamiliar questions for the top grade.') +
       tile('#/practice?kind=p6', 'Paper 6 skills', 'Variables, method, improvements, safety, tables: the Alternative to Practical.') +
       tile('#/practice?kind=data', 'Tables and graphs', 'Fresh data every time: read, calculate, describe the trend.') +
+      tile('#/practice?kind=daybook', 'Daybook bank (606)', 'Every Daybook question, now with the error notebook, spaced review and the topic map.') +
       tile('#/practice?kind=order', 'Explanation chains', 'Put the steps in order. Trains the logic of 6-mark answers.') +
       tile('#/spell', 'Spelling', 'Hear the term, type it. Misspelt terms can lose the mark.') +
       tile('#/papers', 'Past paper tracker', 'Log every real past paper, the score and the topics you dropped.') +
@@ -380,7 +382,7 @@
     var h = '<a class="back" href="#/">← Desk</a><h1>Custom practice</h1>';
     h += '<section class="card"><h3>Subjects</h3><div class="pills">' + subjectKeys.map(function (s) { return pill('subj', s, SUBJ[s].name, setup.subjects.indexOf(s) >= 0); }).join('') + '</div>';
     h += '<h3>Tier</h3><div class="pills">' + [1, 2, 3].map(function (t) { return pill('tier', t, C.TIERS[t], setup.tiers.indexOf(t) >= 0); }).join('') + '</div>';
-    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['data', 'Tables and graphs'], ['written', 'Written and multiple choice'], ['p6', 'Paper 6 practical skills'], ['order', 'Put the steps in order']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
+    h += '<h3>Question type</h3><div class="pills">' + [['mix', 'Mixed'], ['calc', 'Calculations'], ['data', 'Tables and graphs'], ['written', 'Written and multiple choice'], ['p6', 'Paper 6 practical skills'], ['order', 'Put the steps in order'], ['daybook', 'Daybook question bank']].map(function (k) { return pill('kind', k[0], k[1], setup.kind === k[0]); }).join('') + '</div>';
     h += '<h3>Length</h3><div class="pills">' + [5, 10, 20, 30].map(function (n) { return pill('n', n, n + ' questions', setup.n === n); }).join('') + '</div>';
     h += '<h3>Timed</h3><div class="pills">' + pill('timed', 1, 'Exam pace: about 1 minute per mark', C.state.settings.timer) + '</div></section>';
     h += '<section class="card"><div class="spread"><h3>Topics</h3><button class="ghost sm" data-act="cleartopics">All topics</button></div><p class="muted small">Leave all off to practise every topic.</p>';
@@ -657,6 +659,14 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', function (e) {
+    var li = e.target.closest('li[data-pt]');
+    if (li && S) {
+      li.classList.toggle('hit'); li.classList.toggle('miss');
+      li.querySelector('.tick').textContent = li.classList.contains('hit') ? '✓' : '✗';
+      var cq = S.qs[S.i], n = Math.min($$('li[data-pt].hit').length, cq.marks);
+      $$('.mk').forEach(function (b) { b.classList.toggle('on', +b.dataset.mk === n); });
+      return;
+    }
     var t = e.target.closest('button, a');
     if (!e.target.closest('#pop') && !(t && t.classList.contains('term'))) $('#pop').classList.remove('show');
     if (!t) return;
@@ -685,7 +695,7 @@
     if (!act) return;
     var q = S && S.qs[S.i];
     if (act === 'speak' && q) C.speak(q.q);
-    if (act === 'speakmodel' && q) C.speak(q.model || '');
+    if (act === 'speakmodel' && q) C.speak(q.model || (q.points || []).map(function (p) { return p.t; }).join(' '));
     if (act === 'hint' && q) $('#hintbox').innerHTML = '<p class="hint">' + C.glossed(q.hint) + '</p>';
     if (act === 'zh' && q) $('#hintbox').innerHTML = '<p class="hint zh">' + E(q.zh) + '</p>';
     if (act === 'check') check();
