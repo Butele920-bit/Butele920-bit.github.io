@@ -193,7 +193,8 @@
   }
 
   function feedbackBlock(q, got, extra) {
-    return '<div class="fb ' + (got >= q.marks ? 'ok' : got > 0 ? 'part' : 'no') + '">' + extra + '</div>';
+    var rev = got < q.marks ? '<p class="small"><a href="../#/' + q.s + '/' + q.t + '" target="_blank" rel="noopener">📖 Revise ' + E(C.topicName(q.s, q.t)) + ' in Daybook ↗</a></p>' : '';
+    return '<div class="fb ' + (got >= q.marks ? 'ok' : got > 0 ? 'part' : 'no') + '">' + extra + rev + '</div>';
   }
   function keepButtons(q, suggested) {
     var h = '<div class="keep"><span>Marks you keep:</span>';
@@ -341,7 +342,7 @@
     }).join('') + '</div></section>';
     h += '<section class="card"><div class="spread"><h2>Weakest topics</h2><a href="#/map">Full map →</a></div>';
     if (weak.length) h += '<ul class="weak">' + weak.map(function (w) {
-      return '<li><span>' + subjChip(w.s) + ' ' + w.t + ' ' + E(C.topicName(w.s, w.t)) + '</span><span class="muted">' + Math.round(w.ratio * 100) + ' %' + (w.errs ? ' · ' + w.errs + (w.errs > 1 ? ' errors' : ' error') : '') + '</span><button class="ghost sm" data-drill="' + w.s + ':' + w.t + '">Drill</button></li>';
+      return '<li><span>' + subjChip(w.s) + ' ' + w.t + ' ' + E(C.topicName(w.s, w.t)) + '</span><span class="muted">' + Math.round(w.ratio * 100) + ' %' + (w.errs ? ' · ' + w.errs + (w.errs > 1 ? ' errors' : ' error') : '') + '</span><span><a class="small" href="../#/' + w.s + '/' + w.t + '" target="_blank" rel="noopener">Notes ↗</a> <button class="ghost sm" data-drill="' + w.s + ':' + w.t + '">Drill</button></span></li>';
     }).join('') + '</ul>';
     else h += '<p class="muted">Answer some questions and the weakest topics appear here. Daybook topic scores and its error notebook are counted too.</p>';
     h += '</section>';
